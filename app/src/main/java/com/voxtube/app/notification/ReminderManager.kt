@@ -33,7 +33,12 @@ object ReminderManager {
 
         // Next occurrence of hour:minute in local time
         val now = ZonedDateTime.now()
-        var target = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+        var target =
+            now
+                .withHour(hour)
+                .withMinute(minute)
+                .withSecond(0)
+                .withNano(0)
         if (!target.isAfter(now)) {
             target = target.plusDays(1)
         }
