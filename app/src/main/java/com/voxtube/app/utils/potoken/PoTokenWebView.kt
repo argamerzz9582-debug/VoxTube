@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.Collections
@@ -218,21 +219,23 @@ class PoTokenWebView private constructor(
      */
     @JavascriptInterface
     fun onRunBotguardResult(botguardResponse: String) {
-        Log.d(TAG, "botguardResponse: $botguardResponse")
+        if (BuildConfig.DEBUG) Log.d(TAG, "botguardResponse: $botguardResponse")
         makeBotguardServiceRequest(
             "https://www.youtube.com/api/jnn/v1/GenerateIT",
             "[ \"$REQUEST_KEY\", \"$botguardResponse\" ]",
         ) { responseBody ->
-            Log.d(TAG, "GenerateIT response: $responseBody")
+            if (BuildConfig.DEBUG) Log.d(TAG, "GenerateIT response: $responseBody")
             try {
                 val (integrityToken, expirationTimeInSeconds) = parseIntegrityTokenData(responseBody)
-                Log.d(TAG, "Parsed integrityToken (${integrityToken.take(50)}...), expires in $expirationTimeInSeconds sec")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Parsed integrityToken (${integrityToken.take(50)}...), expires in $expirationTimeInSeconds sec")
+                }
 
                 // leave 10 minutes of margin just to be sure
                 expirationInstant = Instant.now().plusSeconds(expirationTimeInSeconds).minus(10, ChronoUnit.MINUTES)
 
                 // Store integrityToken and create the minter callback ONCE
-                Log.d(TAG, "Evaluating createPoTokenMinter JavaScript...")
+                if (BuildConfig.DEBUG) Log.d(TAG, "Evaluating createPoTokenMinter JavaScript...")
                 webView.evaluateJavascript(
                     """try {
                         console.log('[JS] Setting integrityToken and calling createPoTokenMinter...');
@@ -271,7 +274,7 @@ class PoTokenWebView private constructor(
     suspend fun generatePoToken(identifier: String): String =
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { cont ->
-                Log.d(TAG, "generatePoToken() called with identifier $identifier")
+                if (BuildConfig.DEBUG) Log.d(TAG, "generatePoToken() called with identifier $identifier")
                 if (isDestroyed) {
                     cont.resumeWithException(PoTokenException("generatePoToken() called on a destroyed PoTokenWebView"))
                     return@suspendCancellableCoroutine
@@ -280,7 +283,7 @@ class PoTokenWebView private constructor(
                 cont.invokeOnCancellation { popPoTokenContinuation(identifier) }
                 webView.evaluateJavascript(
                     """try {
-                        identifier = "$identifier"
+                        identifier = ${JSONObject.quote(identifier)}
                         u8Identifier = ${stringToU8(identifier)}
                         obtainPoToken(u8Identifier).then(function(poTokenU8) {
                             poTokenU8String = poTokenU8.join(",")
@@ -320,7 +323,9 @@ class PoTokenWebView private constructor(
         identifier: String,
         poTokenU8: String,
     ) {
-        Log.d(TAG, "Generated poToken (before decoding): identifier=$identifier poTokenU8=$poTokenU8")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Generated poToken (before decoding): identifier=$identifier poTokenU8=$poTokenU8")
+        }
         val poToken =
             try {
                 u8ToBase64(poTokenU8)
@@ -329,7 +334,9 @@ class PoTokenWebView private constructor(
                 return
             }
 
-        Log.d(TAG, "Generated poToken: identifier=$identifier poToken=$poToken")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Generated poToken: identifier=$identifier poToken=$poToken")
+        }
         popPoTokenContinuation(identifier)?.resume(poToken)
     }
 

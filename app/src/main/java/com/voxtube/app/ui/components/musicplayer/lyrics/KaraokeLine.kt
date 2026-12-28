@@ -37,6 +37,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.voxtube.app.data.local.LyricsAnimationStyle
 import com.voxtube.app.data.local.LyricsGlow
 import com.voxtube.app.data.lyrics.WordTimestamp
@@ -161,21 +164,24 @@ internal fun KaraokeLine(
     val exit = remember { Animatable(1f) }
     val wasCurrent = remember { BooleanArray(1) }
 
-    LaunchedEffect(isCurrent, isPlaying) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(isCurrent, isPlaying, lifecycleOwner) {
         if (!isCurrent || !isPlaying) {
             smoothPosition.longValue = Long.MIN_VALUE
             return@LaunchedEffect
         }
-        val clock = LyricsFillClock()
-        while (coroutineContext.isActive) {
-            withFrameMillis { frameMs ->
-                val position =
-                    clock.next(
-                        playerPositionMs = EnhancedMusicPlayerManager.getCurrentPosition(),
-                        frameTimeMs = frameMs,
-                        speed = EnhancedMusicPlayerManager.playbackSpeed.value,
-                    )
-                smoothPosition.longValue = position + latestOffset
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val clock = LyricsFillClock()
+            while (coroutineContext.isActive) {
+                withFrameMillis { frameMs ->
+                    val position =
+                        clock.next(
+                            playerPositionMs = EnhancedMusicPlayerManager.getCurrentPosition(),
+                            frameTimeMs = frameMs,
+                            speed = EnhancedMusicPlayerManager.playbackSpeed.value,
+                        )
+                    smoothPosition.longValue = position + latestOffset
+                }
             }
         }
     }

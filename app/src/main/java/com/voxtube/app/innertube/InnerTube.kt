@@ -57,6 +57,9 @@ private val TIMED_COMMENTS_FILTER =
  * For making HTTP requests, not parsing response.
  */
 class InnerTube {
+    private val clientLock = Any()
+
+    @Volatile
     private var httpClient = createClient()
 
     var locale =
@@ -88,18 +91,28 @@ class InnerTube {
 
     var proxy: Proxy? = null
         set(value) {
-            if (field == value) return
-            field = value
-            httpClient.close()
-            httpClient = createClient()
+            val previous =
+                synchronized(clientLock) {
+                    if (field == value) return
+                    field = value
+                    val old = httpClient
+                    httpClient = createClient()
+                    old
+                }
+            previous.close()
         }
 
     var proxyAuth: String? = null
         set(value) {
-            if (field == value) return
-            field = value
-            httpClient.close()
-            httpClient = createClient()
+            val previous =
+                synchronized(clientLock) {
+                    if (field == value) return
+                    field = value
+                    val old = httpClient
+                    httpClient = createClient()
+                    old
+                }
+            previous.close()
         }
 
     var useLoginForBrowse: Boolean = false

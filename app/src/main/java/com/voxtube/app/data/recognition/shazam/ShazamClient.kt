@@ -4,6 +4,7 @@
  */
 package com.voxtube.app.data.recognition.shazam
 
+import android.util.LruCache
 import com.voxtube.app.data.recognition.RecognitionResult
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -17,13 +18,14 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.random.Random
@@ -53,13 +55,13 @@ class ShazamClient
 
         private val requestMutex = Mutex()
         private var lastRequestTime = 0L
-        private val resultCache = ConcurrentHashMap<String, CachedResult>()
+        private val resultCache = LruCache<String, CachedResult>(MAX_CACHE_ENTRIES)
 
         suspend fun recognize(
             signature: String,
             sampleDurationMs: Long,
         ): Result<RecognitionResult> {
-            val cacheKey = signature.hashCode().toString()
+            val cacheKey = sha256Hex(signature)
             getCached(cacheKey)?.let { return Result.success(it) }
 
             var lastError: Exception? = null
@@ -72,6 +74,8 @@ class ShazamClient
                         }
                     cache(cacheKey, result)
                     return Result.success(result)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     lastError = e
                     val rateLimited =
@@ -148,7 +152,7 @@ class ShazamClient
         }
 
         private fun getCached(key: String): RecognitionResult? {
-            val cached = resultCache[key] ?: return null
+            val cached = resultCache.get(key) ?: return null
             if (System.currentTimeMillis() - cached.timestamp > CACHE_DURATION_MS) {
                 resultCache.remove(key)
                 return null
@@ -160,7 +164,7 @@ class ShazamClient
             key: String,
             result: RecognitionResult,
         ) {
-            resultCache[key] = CachedResult(System.currentTimeMillis(), result)
+            resultCache.put(key, CachedResult(System.currentTimeMillis(), result))
         }
 
         private fun ShazamResponseJson.toRecognitionResult(): RecognitionResult? {
@@ -228,6 +232,12 @@ class ShazamClient
             const val MAX_RETRIES = 3
             const val INITIAL_RETRY_DELAY_MS = 2000L
             const val CACHE_DURATION_MS = 300_000L
+            const val MAX_CACHE_ENTRIES = 64
+
+            private fun sha256Hex(input: String): String {
+                val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+                return digest.joinToString("") { "%02x".format(it) }
+            }
 
             val USER_AGENTS =
                 listOf(

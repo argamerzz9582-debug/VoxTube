@@ -69,11 +69,13 @@ class AnimatedArtworkViewModel
         /** The loops of the song last [load]ed, or null while there are none to show. */
         internal val loop: StateFlow<LoadedLoop?> = loaded.asStateFlow()
 
+        private val proxyAwareClient = ProxyAwareClient()
+
         val dataSourceFactory: DataSource.Factory =
             CacheDataSource
                 .Factory()
                 .setCache(musicCache)
-                .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(ProxyAwareClient().get()))
+                .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(proxyAwareClient.get()))
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
         private var loadedTrack: MusicTrack? = null

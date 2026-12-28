@@ -3724,6 +3724,9 @@ class EnhancedPlayerManager private constructor() {
         bandwidthSeedRecorder = null
         viewportJob?.cancel()
         viewportJob = null
+        eqObserver?.cancel()
+        eqObserver = null
+        videoEqualizer = null
         player?.release()
         player = null
         playerFactory.clearPreferences()

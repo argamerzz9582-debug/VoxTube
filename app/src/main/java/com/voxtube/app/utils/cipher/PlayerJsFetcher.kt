@@ -34,10 +34,17 @@ object PlayerJsFetcher {
     private var inFlightFetch: Deferred<Pair<String, String>?>? = null
 
     private val PLAYER_HASH_REGEX = Regex("""\\?/s\\?/player\\?/([a-zA-Z0-9_-]+)\\?/""")
+    private val SAFE_HASH_REGEX = Regex("^[a-zA-Z0-9_-]+$")
 
     private fun getCacheDir(): File = File(CipherDeobfuscator.appContext.filesDir, "cipher_cache")
 
-    private fun getCacheFile(hash: String): File = File(getCacheDir(), "player_$hash.js")
+    private fun getCacheFile(hash: String): File {
+        require(SAFE_HASH_REGEX.matches(hash)) { "Invalid player hash" }
+        val dir = getCacheDir()
+        val file = File(dir, "player_$hash.js")
+        require(file.canonicalFile.parentFile == dir.canonicalFile) { "Invalid cache path" }
+        return file
+    }
 
     private fun getHashFile(): File = File(getCacheDir(), "current_hash.txt")
 
@@ -105,7 +112,11 @@ object PlayerJsFetcher {
             val hashData = hashFile.readText().split("\n")
             if (hashData.size < 2) return null
 
-            val hash = hashData[0]
+            val hash = hashData[0].trim()
+            if (!SAFE_HASH_REGEX.matches(hash)) {
+                Log.w(TAG, "Ignoring invalid cached player hash")
+                return null
+            }
             val timestamp = hashData[1].toLongOrNull() ?: return null
             val ageMs = System.currentTimeMillis() - timestamp
 

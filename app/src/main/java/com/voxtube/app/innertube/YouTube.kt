@@ -146,7 +146,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -2134,10 +2133,8 @@ object YouTube {
         innerTube.moveSongPlaylist(currentMusicClient(), playlistId, setVideoId, successorSetVideoId)
     }
 
-    fun createPlaylist(title: String) =
-        runBlocking {
-            innerTube.createPlaylist(currentMusicClient(), title).body<CreatePlaylistResponse>().playlistId
-        }
+    suspend fun createPlaylist(title: String) =
+        innerTube.createPlaylist(currentMusicClient(), title).body<CreatePlaylistResponse>().playlistId
 
     suspend fun renamePlaylist(
         playlistId: String,

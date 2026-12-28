@@ -410,12 +410,7 @@ object PictureInPictureHelper {
             Intent(action).apply {
                 setPackage(context.packageName)
             }
-        val flags =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            } else {
-                PendingIntent.FLAG_UPDATE_CURRENT
-            }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pendingIntent =
             PendingIntent.getBroadcast(
                 context,

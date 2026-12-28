@@ -47,6 +47,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.voxtube.app.R
 import com.voxtube.app.data.lyrics.LyricsEntry
 import com.voxtube.app.player.EnhancedMusicPlayerManager
@@ -155,7 +158,8 @@ internal fun InlineLyricsPanel(
     LaunchedEffect(lines) { state.reset() }
 
     val latestSyncOffsetMs by rememberUpdatedState(syncOffsetMs)
-    LaunchedEffect(lines, active, isPlaying) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lines, active, isPlaying, lifecycleOwner) {
         if (lines.isEmpty() || !active) return@LaunchedEffect
         if (!isPlaying) {
             snapshotFlow { latestPositionProvider() to latestSyncOffsetMs }.collect { (_, offset) ->
@@ -165,25 +169,27 @@ internal fun InlineLyricsPanel(
             return@LaunchedEffect
         }
 
-        var lastPlayerPos =
-            EnhancedMusicPlayerManager.getCurrentPosition().takeIf { it > 0 }
-                ?: latestPositionProvider()
-        var lastUpdateTime = System.currentTimeMillis()
-        state.startTracking(lastPlayerPos)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var lastPlayerPos =
+                EnhancedMusicPlayerManager.getCurrentPosition().takeIf { it > 0 }
+                    ?: latestPositionProvider()
+            var lastUpdateTime = System.currentTimeMillis()
+            state.startTracking(lastPlayerPos)
 
-        while (isActive) {
-            delay(80)
-            val now = System.currentTimeMillis()
-            val managerPosition = EnhancedMusicPlayerManager.getCurrentPosition()
-            if (managerPosition != lastPlayerPos) {
-                lastPlayerPos = managerPosition
-                lastUpdateTime = now
+            while (isActive) {
+                delay(80)
+                val now = System.currentTimeMillis()
+                val managerPosition = EnhancedMusicPlayerManager.getCurrentPosition()
+                if (managerPosition != lastPlayerPos) {
+                    lastPlayerPos = managerPosition
+                    lastUpdateTime = now
+                }
+                val elapsed = now - lastUpdateTime
+                val position =
+                    lastPlayerPos + (if (EnhancedMusicPlayerManager.isPlaying()) elapsed else 0L) + latestSyncOffsetMs
+
+                state.advance(lines, position, hasWordTimings)
             }
-            val elapsed = now - lastUpdateTime
-            val position =
-                lastPlayerPos + (if (EnhancedMusicPlayerManager.isPlaying()) elapsed else 0L) + latestSyncOffsetMs
-
-            state.advance(lines, position, hasWordTimings)
         }
     }
 
@@ -256,33 +262,31 @@ internal fun InlineLyricsPanel(
                     )
                 }
             }
-        val positions =
-            remember(itemHeights.toMap(), activeListIndex, mergedLyricsList) {
-                lyricsRowOffsets(mergedLyricsList, itemHeights, activeListIndex, metrics)
-            }
-        val minOffset =
-            remember(itemHeights.toMap(), mergedLyricsList, activeListIndex, anchorY) {
-                lyricsMinScrollOffset(
-                    items = mergedLyricsList,
-                    heights = itemHeights,
-                    activeIndex = activeListIndex,
-                    anchorY = anchorY,
-                    bottomMarginPx = with(density) { 100.dp.toPx() },
-                    metrics = metrics,
+        val rowLayout by remember(mergedLyricsList, activeListIndex, anchorY, maxHeightPx, metrics, density) {
+            derivedStateOf {
+                Triple(
+                    lyricsRowOffsets(mergedLyricsList, itemHeights, activeListIndex, metrics),
+                    lyricsMinScrollOffset(
+                        items = mergedLyricsList,
+                        heights = itemHeights,
+                        activeIndex = activeListIndex,
+                        anchorY = anchorY,
+                        bottomMarginPx = with(density) { 100.dp.toPx() },
+                        metrics = metrics,
+                    ),
+                    lyricsMaxScrollOffset(
+                        items = mergedLyricsList,
+                        heights = itemHeights,
+                        activeIndex = activeListIndex,
+                        anchorY = anchorY,
+                        viewportHeightPx = maxHeightPx,
+                        topMarginPx = with(density) { 150.dp.toPx() },
+                        metrics = metrics,
+                    ),
                 )
             }
-        val maxOffset =
-            remember(itemHeights.toMap(), mergedLyricsList, activeListIndex, maxHeightPx, anchorY) {
-                lyricsMaxScrollOffset(
-                    items = mergedLyricsList,
-                    heights = itemHeights,
-                    activeIndex = activeListIndex,
-                    anchorY = anchorY,
-                    viewportHeightPx = maxHeightPx,
-                    topMarginPx = with(density) { 150.dp.toPx() },
-                    metrics = metrics,
-                )
-            }
+        }
+        val (positions, minOffset, maxOffset) = rowLayout
 
         val scrollClampMin = minOf(minOffset, maxOffset)
         val scrollClampMax = maxOf(minOffset, maxOffset)

@@ -3,6 +3,7 @@ package com.voxtube.app.utils.potoken
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import com.voxtube.app.BuildConfig
 import com.voxtube.app.utils.cipher.CipherDeobfuscator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +149,9 @@ object PoTokenGenerator {
                 }
             }
 
-        Log.d(TAG, "poToken generated successfully: player=${playerPot.take(20)}..., streaming=${streamingPot.take(20)}...")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "poToken generated successfully: player=${playerPot.take(20)}..., streaming=${streamingPot.take(20)}...")
+        }
 
         return PoTokenResult(playerPot, streamingPot)
     }

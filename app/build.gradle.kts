@@ -166,7 +166,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Use release signing if configured, otherwise fallback to debug
+            // Use release signing if configured, otherwise leave unsigned for IzzyOnDroid/F-Droid
             val releaseKeystore =
                 try {
                     signingConfigs.getByName("release").storeFile
@@ -354,7 +354,7 @@ dependencies {
     implementation(libs.coil.video)
     implementation(libs.coil.gif)
     implementation(libs.coil.network.okhttp)
-    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation(libs.androidx.palette.ktx)
 
     // --- Dependency Injection ---
     implementation(libs.hilt.android)

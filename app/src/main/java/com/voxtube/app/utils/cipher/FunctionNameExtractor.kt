@@ -183,8 +183,8 @@ object FunctionNameExtractor {
             }
         }
         val contentToHash = playerJs.take(10000)
-        val md = MessageDigest.getInstance("MD5")
-        val digest = md.digest(contentToHash.toByteArray())
+        val md = MessageDigest.getInstance("SHA-256")
+        val digest = md.digest(contentToHash.toByteArray(Charsets.UTF_8))
         val computedHash = digest.take(4).joinToString("") { "%02x".format(it) }
         Log.d(TAG, "Player hash computed from content: $computedHash")
         return computedHash

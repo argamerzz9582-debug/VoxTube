@@ -21,6 +21,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Qualifier
+import javax.inject.Singleton
 
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -39,6 +40,7 @@ annotation class IoDispatcher
 @InstallIn(SingletonComponent::class)
 object PlayerManagerModule {
     @Provides
+    @Singleton
     fun provideEnhancedPlayerManager(
         videoDownloadManager: VideoDownloadManager,
         neuroEngine: Lazy<VoxTubeNeuroEngine>,

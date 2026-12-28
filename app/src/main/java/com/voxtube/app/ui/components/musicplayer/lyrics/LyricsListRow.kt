@@ -130,7 +130,7 @@ internal fun LyricsListRow(
                     // The && stops the active line's frame loop while the panel is retained
                     // invisible; one recomposition on reopen restores it before the first frame.
                     isActiveLine = state.activeLineIndices.contains(index) && active,
-                    isPlaying = isPlaying,
+                    isPlaying = isPlaying && active,
                     syncOffsetMs = syncOffsetMs,
                     bgVisible = bgVisible,
                     positionProvider = positionProvider,

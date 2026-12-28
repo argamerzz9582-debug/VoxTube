@@ -5,10 +5,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.provider.Settings
-import java.util.Calendar
+import android.util.Log
+import java.time.ZonedDateTime
 
 object ReminderManager {
+    private const val TAG = "ReminderManager"
     private const val ALARM_ID_BEDTIME = 101
 
     fun scheduleBedtimeReminder(
@@ -16,11 +17,6 @@ object ReminderManager {
         hour: Int,
         minute: Int,
     ) {
-        if (!canScheduleExactAlarms(context)) {
-            // If we can't schedule exact alarms, we can try to schedule inexact ones or just return.
-            // For now, we'll try to schedule, and if it fails, we catch the exception.
-        }
-
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val intent =
             Intent(context, ReminderReceiver::class.java).apply {
@@ -35,20 +31,14 @@ object ReminderManager {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        // Set calendar to next occurrence of hour:minute
-        val calendar =
-            Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour)
-                set(Calendar.MINUTE, minute)
-                set(Calendar.SECOND, 0)
-            }
-
-        // If time has passed today, schedule for tomorrow
-        if (calendar.timeInMillis <= System.currentTimeMillis()) {
-            calendar.add(Calendar.DAY_OF_YEAR, 1)
+        // Next occurrence of hour:minute in local time
+        val now = ZonedDateTime.now()
+        var target = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
+        if (!target.isAfter(now)) {
+            target = target.plusDays(1)
         }
 
-        scheduleAlarmSafe(context, alarmManager, calendar.timeInMillis, pendingIntent)
+        scheduleAlarmSafe(context, alarmManager, target.toInstant().toEpochMilli(), pendingIntent)
     }
 
     fun cancelBedtimeReminder(context: Context) {
@@ -96,10 +86,9 @@ object ReminderManager {
                 )
             }
         } catch (e: SecurityException) {
-            e.printStackTrace()
-            // Fallback for when permission is revoked in bg
+            Log.w(TAG, "Exact alarm permission revoked while scheduling bedtime reminder", e)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.w(TAG, "Failed to schedule bedtime reminder", e)
         }
     }
 }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
@@ -383,7 +384,7 @@ function discoverAndInit() {
                             return@suspendCancellableCoroutine
                         }
                         pendingCall = id to cont
-                        webView.evaluateJavascript("$function($id, '${escapeJsString(argument)}')", null)
+                        webView.evaluateJavascript("$function($id, ${JSONObject.quote(argument)})", null)
                     }
                 }
             } ?: throw CipherException("$function timed out")
@@ -431,15 +432,6 @@ function discoverAndInit() {
         webView.removeAllViews()
         webView.destroy()
     }
-
-    private fun escapeJsString(s: String): String =
-        s
-            .replace("\\", "\\\\")
-            .replace("'", "\\'")
-            .replace("\"", "\\\"")
-            .replace("\n", "\\n")
-            .replace("\r", "\\r")
-            .replace("\t", "\\t")
 
     companion object {
         private const val TAG = "Flow_CipherWebView"

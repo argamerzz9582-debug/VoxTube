@@ -134,7 +134,7 @@ private fun ColumnScope.LyricsSharePicker(
         contentPadding = PaddingValues(horizontal = EdgePadding, vertical = ControlSpacing),
         verticalArrangement = Arrangement.spacedBy(RowSpacing),
     ) {
-        itemsIndexed(texts) { index, text ->
+        itemsIndexed(texts, key = { index, _ -> index }) { index, text ->
             val isSelected = index in selected
             val enabled = isSelected || selected.size < MAX_SHARE_LINES
             Surface(

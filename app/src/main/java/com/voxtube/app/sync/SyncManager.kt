@@ -27,6 +27,7 @@ import com.voxtube.app.sync.transport.SyncConnection
 import com.voxtube.app.sync.transport.SyncForegroundService
 import com.voxtube.app.sync.transport.WsClient
 import com.voxtube.app.sync.transport.WsServer
+import com.voxtube.app.sync2.lan.MAX_LAN_FRAME
 import com.voxtube.app.utils.LanAddress
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -210,7 +211,7 @@ class SyncManager
                 if (ip == null) throw IllegalStateException(context.getString(R.string.sync_error_no_network))
 
                 foregroundToken = SyncForegroundService.start(context)
-                val srv = WsServer()
+                val srv = WsServer(maxFrame = MAX_LAN_FRAME)
                 server = srv
                 val port = srv.start()
                 val exp = System.currentTimeMillis() / 1000 + QrCodec.DEFAULT_TTL_SECONDS
@@ -301,7 +302,7 @@ class SyncManager
             var lastError: Throwable = IOException("no address to dial")
             for (url in urls) {
                 try {
-                    return WsClient(okHttpClient).connect(url)
+                    return WsClient(okHttpClient, MAX_LAN_FRAME).connect(url)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {

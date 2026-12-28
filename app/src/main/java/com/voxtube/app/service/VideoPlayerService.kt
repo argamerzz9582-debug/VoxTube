@@ -128,7 +128,7 @@ class VideoPlayerService : MediaSessionService() {
         if (GlobalPlayerState.isInPipMode.value) {
             GlobalPlayerState.requestDismiss()
             EnhancedPlayerManager.getInstance().stop()
-            stopSelf()
+            pauseAllPlayersAndStopSelf()
             return
         }
 

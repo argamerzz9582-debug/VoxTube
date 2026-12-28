@@ -1,5 +1,6 @@
 package com.voxtube.app.data.repository
 
+import android.util.LruCache
 import com.voxtube.app.data.local.dao.HomeFeedCacheDao
 import com.voxtube.app.data.local.dao.VideoDao
 import com.voxtube.app.di.NetworkIoDispatcher
@@ -9,16 +10,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val PARALLEL_FETCHES = 4
 private const val FETCH_TIMEOUT_MS = 10_000L
+private const val MAX_CACHED_CHANNELS = 500
 
 /**
  * Avatars for channels known only by id and name. Cached feed rows and saved videos answer first;
- * only the rest are fetched, a few at a time, and each answer is kept for the life of the process.
+ * only the rest are fetched, a few at a time, and each answer is kept in a bounded in-memory cache.
  */
 @Singleton
 class ChannelAvatarRepository
@@ -29,22 +30,22 @@ class ChannelAvatarRepository
         @NetworkIoDispatcher private val networkDispatcher: CoroutineDispatcher,
     ) {
         /** Channel id to avatar URL; an empty URL is a channel already tried with no avatar found. */
-        private val known = ConcurrentHashMap<String, String>()
+        private val known = LruCache<String, String>(MAX_CACHED_CHANNELS)
 
         /** What the device already has, without the network. */
         suspend fun local(channelIds: List<String>): Map<String, String> {
-            val missing = channelIds.filterNot(known::containsKey)
+            val missing = channelIds.filter { known.get(it) == null }
             if (missing.isNotEmpty()) {
                 (homeFeedCacheDao.channelAvatars(missing) + videoDao.channelAvatars(missing))
-                    .forEach { known.putIfAbsent(it.channelId, it.channelThumbnailUrl) }
+                    .forEach { if (known.get(it.channelId) == null) known.put(it.channelId, it.channelThumbnailUrl) }
             }
-            return channelIds.mapNotNull { id -> known[id]?.takeIf(String::isNotBlank)?.let { id to it } }.toMap()
+            return channelIds.mapNotNull { id -> known.get(id)?.takeIf(String::isNotBlank)?.let { id to it } }.toMap()
         }
 
         /** [local], then each channel still without an avatar fetched once. */
         suspend fun all(channelIds: List<String>): Map<String, String> {
             local(channelIds)
-            channelIds.filterNot(known::containsKey).chunked(PARALLEL_FETCHES).forEach { batch ->
+            channelIds.filter { known.get(it) == null }.chunked(PARALLEL_FETCHES).forEach { batch ->
                 coroutineScope {
                     batch
                         .map { id ->
@@ -53,9 +54,9 @@ class ChannelAvatarRepository
                             }
                         }.awaitAll()
                         // A failed fetch is not recorded, so the next visit tries that channel again.
-                        .forEach { (id, page) -> page?.let { known[id] = it.header?.avatarUrl.orEmpty() } }
+                        .forEach { (id, page) -> page?.let { known.put(id, it.header?.avatarUrl.orEmpty()) } }
                 }
             }
-            return channelIds.mapNotNull { id -> known[id]?.takeIf(String::isNotBlank)?.let { id to it } }.toMap()
+            return channelIds.mapNotNull { id -> known.get(id)?.takeIf(String::isNotBlank)?.let { id to it } }.toMap()
         }
     }

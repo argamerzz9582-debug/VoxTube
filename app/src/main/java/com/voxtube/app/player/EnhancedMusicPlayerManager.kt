@@ -273,13 +273,14 @@ object EnhancedMusicPlayerManager {
     ) {
         if (isInitialized) return
         this.isDownloaded = isDownloaded
-        appContext = context.applicationContext
+        val applicationContext = context.applicationContext
+        appContext = applicationContext
         isInitialized = true
 
-        queuePersistence = QueuePersistence.getInstance(context)
-        audioSettingsPersistence = AudioSettingsPersistence.getInstance(context)
+        queuePersistence = QueuePersistence.getInstance(applicationContext)
+        audioSettingsPersistence = AudioSettingsPersistence.getInstance(applicationContext)
 
-        connectController(context)
+        connectController(applicationContext)
         startPositionUpdates()
     }
 
@@ -641,7 +642,7 @@ object EnhancedMusicPlayerManager {
                             },
                         )
                     } else {
-                        withTimeoutOrNull(5000) { _playerState.first { it.isPlaying } }
+                        _playerState.first { it.isPlaying }
                     }
                 }
             }
@@ -1463,6 +1464,7 @@ object EnhancedMusicPlayerManager {
             controller?.clearMediaItems()
             resetQueueState()
             positionUpdateJob?.cancel()
+            positionUpdateJob = null
             (controller as? MediaController)?.let { connected ->
                 val stopped = Media3MusicService.requestStop(connected)
                 withContext(Dispatchers.IO) { runCatching { stopped.get(STOP_COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) } }
@@ -1470,6 +1472,7 @@ object EnhancedMusicPlayerManager {
             controllerFuture?.let(MediaController::releaseFuture)
             controllerFuture = null
             player = null
+            isInitialized = false
             _playerInstance.value = null
         }
 

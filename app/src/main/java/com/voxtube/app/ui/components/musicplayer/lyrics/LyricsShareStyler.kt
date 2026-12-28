@@ -155,7 +155,7 @@ internal fun ColumnScope.LyricsShareStyler(
         contentPadding = PaddingValues(horizontal = EdgePadding),
         horizontalArrangement = Arrangement.spacedBy(ControlSpacing),
     ) {
-        items(styles) { option ->
+        items(styles, key = { it.name }) { option ->
             VoxTubeColorSwatch(
                 color = colorsByStyle.getValue(option).ground,
                 selected = option == style,

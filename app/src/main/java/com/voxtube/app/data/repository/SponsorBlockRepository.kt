@@ -6,6 +6,7 @@ import com.google.gson.reflect.TypeToken
 import com.voxtube.app.data.model.SponsorBlockCategories
 import com.voxtube.app.data.model.SponsorBlockSegment
 import com.voxtube.app.network.ProxyAwareClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -176,8 +177,10 @@ class SponsorBlockRepository
 
                     val response = client.newCall(request).execute()
                     response.use { resp -> resp.isSuccessful }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Log.w(TAG, "Failed to submit SponsorBlock segment: ${e.message}", e)
                     false
                 }
             }

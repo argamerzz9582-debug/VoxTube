@@ -12,6 +12,7 @@
 package com.voxtube.app.utils
 
 import android.os.Process
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -20,6 +21,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -107,6 +110,8 @@ object PerformanceDispatcher {
                         withTimeoutOrNull(timeoutMs) {
                             try {
                                 task()
+                            } catch (e: CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 android.util.Log.w("PerformanceDispatcher", "Parallel task failed: ${e.message}")
                                 null
@@ -150,6 +155,8 @@ object PerformanceDispatcher {
                             async(networkIO) {
                                 try {
                                     transform(item)
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     android.util.Log.w("PerformanceDispatcher", "Transform failed: ${e.message}")
                                     null
@@ -178,6 +185,8 @@ object PerformanceDispatcher {
             repeat(maxAttempts) { attempt ->
                 try {
                     return@withContext task()
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     android.util.Log.w("PerformanceDispatcher", "Attempt ${attempt + 1}/$maxAttempts failed: ${e.message}")
                     if (attempt < maxAttempts - 1) {
@@ -218,6 +227,8 @@ object PerformanceDispatcher {
                             async(networkIO) {
                                 try {
                                     fetchFn(item)
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     null
                                 }
@@ -238,29 +249,38 @@ object PerformanceDispatcher {
         timeoutMs: Long = 10_000L,
     ): T? =
         supervisorScope {
-            val deferreds =
+            if (tasks.isEmpty()) return@supervisorScope null
+            val results = Channel<T?>(tasks.size)
+            val jobs =
                 tasks.map { task ->
-                    async(networkIO) {
-                        withTimeoutOrNull(timeoutMs) {
-                            try {
-                                task()
-                            } catch (e: Exception) {
-                                null
+                    launch(networkIO) {
+                        val value =
+                            withTimeoutOrNull(timeoutMs) {
+                                try {
+                                    task()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    null
+                                }
                             }
-                        }
+                        results.trySend(value)
                     }
                 }
 
-            // Wait for first non-null result
-            for (deferred in deferreds) {
-                val result = deferred.await()
-                if (result != null) {
-                    // Cancel remaining tasks
-                    deferreds.forEach { it.cancel() }
-                    return@supervisorScope result
+            try {
+                repeat(tasks.size) {
+                    val result = results.receive()
+                    if (result != null) {
+                        jobs.forEach { it.cancel() }
+                        return@supervisorScope result
+                    }
                 }
+                null
+            } finally {
+                results.close()
+                jobs.forEach { it.cancel() }
             }
-            null
         }
 
     /**
